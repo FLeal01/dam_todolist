@@ -72,7 +72,7 @@ export default function LoginScreen({ navigation }: Props) {
             setEmail(text);
             if (error) setError(null);
           }}
-          placeholder="correo@ejemplo.cl"
+          placeholder="Ingresa tu correo"
           placeholderTextColor={colors.textFaint}
           keyboardType="email-address"
           autoCapitalize="none"

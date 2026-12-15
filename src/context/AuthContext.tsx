@@ -2,16 +2,20 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
-import type { AuthUser, LoginCredentials, NewUser, User } from '../types/auth';
-import { createId } from '../utils/createId';
-import { hashPassword, verifyPassword } from '../utils/passwordHash';
+import { authenticate, registerUser, restoreSession } from '../services/authService';
+import { secureSessionStore, type SessionStore } from '../services/sessionStore';
+import type { UserRepository } from '../services/userRepository';
+import type { AuthUser, LoginCredentials, NewUser } from '../types/auth';
 
 type AuthContextValue = {
   currentUser: AuthUser | null;
+  /** true mientras se revisa si hay una sesión guardada al abrir la app. */
+  restoring: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (data: NewUser) => Promise<void>;
   logout: () => void;
@@ -19,83 +23,58 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const INITIAL_RAW_USERS: User[] = [
-  {
-    id: 'user-demo-1',
-    firstName: 'Usuario',
-    lastName: 'Demo',
-    email: 'demo@correo.cl',
-    password: '', // Se rellena hasheado al iniciar
-  },
-];
+type AuthProviderProps = {
+  children: ReactNode;
+  userRepository: UserRepository;
+  sessionStore?: SessionStore;
+};
 
-function toAuthUser(user: User): AuthUser {
-  const { password: _password, ...safeUser } = user;
-  return safeUser;
-}
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [users, setUsers] = useState<User[]>(INITIAL_RAW_USERS);
+export function AuthProvider({
+  children,
+  userRepository,
+  sessionStore = secureSessionStore,
+}: AuthProviderProps) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [restoring, setRestoring] = useState<boolean>(true);
+
+  // Al abrir la app, intenta recuperar la sesión guardada.
+  useEffect(() => {
+    let active = true;
+    restoreSession(userRepository, sessionStore)
+      .then((user) => active && setCurrentUser(user))
+      .catch(() => undefined)
+      .finally(() => active && setRestoring(false));
+    return () => {
+      active = false;
+    };
+  }, [userRepository, sessionStore]);
 
   const login = useCallback(
-    async ({ email, password }: LoginCredentials) => {
-      const cleanEmail = email.trim().toLowerCase();
-      const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
-
-      if (!found) {
-        throw new Error('Correo o contraseña incorrectos.');
-      }
-
-      let storedHash = found.password;
-      if (found.id === 'user-demo-1' && !storedHash) {
-        storedHash = await hashPassword('123456');
-        setUsers((prev) =>
-          prev.map((u) => (u.id === found.id ? { ...u, password: storedHash } : u)),
-        );
-      }
-
-      const isValid = await verifyPassword(password, storedHash);
-      if (!isValid) {
-        throw new Error('Correo o contraseña incorrectos.');
-      }
-
-      setCurrentUser(toAuthUser(found));
+    async (credentials: LoginCredentials) => {
+      const user = await authenticate(userRepository, credentials);
+      await sessionStore.save(user.id);
+      setCurrentUser(user);
     },
-    [users],
+    [userRepository, sessionStore],
   );
 
   const register = useCallback(
     async (data: NewUser) => {
-      const cleanEmail = data.email.trim().toLowerCase();
-      const exists = users.some((u) => u.email.toLowerCase() === cleanEmail);
-      if (exists) {
-        throw new Error('Ya existe una cuenta registrada con ese correo.');
-      }
-
-      const hashedPassword = await hashPassword(data.password);
-
-
-      const newUser: User = {
-        ...data,
-        id: createId(),
-        email: cleanEmail,
-        password: hashedPassword,
-      };
-
-      setUsers((prev) => [...prev, newUser]);
-      setCurrentUser(toAuthUser(newUser));
+      const user = await registerUser(userRepository, data);
+      await sessionStore.save(user.id);
+      setCurrentUser(user);
     },
-    [users],
+    [userRepository, sessionStore],
   );
 
   const logout = useCallback(() => {
     setCurrentUser(null);
-  }, []);
+    void sessionStore.clear();
+  }, [sessionStore]);
 
   const value = useMemo(
-    () => ({ currentUser, login, register, logout }),
-    [currentUser, login, register, logout],
+    () => ({ currentUser, restoring, login, register, logout }),
+    [currentUser, restoring, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

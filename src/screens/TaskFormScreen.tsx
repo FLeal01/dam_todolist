@@ -14,7 +14,12 @@ import {
   View,
 } from 'react-native';
 import { Button } from '@rneui/themed';
-import { captureCurrentLocation, captureTaskPhoto } from '../services/devicePeripherals';
+import {
+  captureCurrentLocation,
+  captureTaskPhoto,
+  resolvePhotoUri,
+} from '../services/devicePeripherals';
+import { persistPhoto } from '../services/photoStorage';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTasks } from '../context/TasksContext';
 import { colors, radius, spacing, typography } from '../theme/theme';
@@ -124,9 +129,19 @@ export default function TaskFormScreen({ navigation, route }: Props) {
       }
       return;
     }
+    // Si se cancela la cámara, la foto actual se conserva.
     if (res.uri) {
-      setImageUri(res.uri);
+      try {
+        const saved = await persistPhoto(res.uri);
+        setImageUri((current) => resolvePhotoUri(current, { ...res, uri: saved }));
+      } catch {
+        setPeripheralError('No se pudo guardar la foto. Inténtalo de nuevo.');
+        return;
+      }
     }
+    // Con una foto nueva, se registra la ubicación automáticamente
+    // (pide el permiso de GPS igual que el botón manual).
+    if (res.uri) await handleGetLocation();
   };
 
   const handleGetLocation = async () => {
@@ -169,12 +184,18 @@ export default function TaskFormScreen({ navigation, route }: Props) {
     setSubmitError(null);
     setSaving(true);
     try {
+      // Al crear una tarea sin ubicación se intenta obtenerla; si falla, se guarda igual.
+      let taskLocation = location;
+      if (!editing && !taskLocation) {
+        const res = await captureCurrentLocation();
+        if (res.ok) taskLocation = res.location;
+      }
       const data = {
         title: cleanTitle,
         description: description.trim(),
         dueAt: dueAtIso,
         imageUri,
-        location,
+        location: taskLocation,
       };
       if (editing) {
         await updateTask(editing.id, data);
@@ -390,6 +411,7 @@ export default function TaskFormScreen({ navigation, route }: Props) {
             title={imageUri ? 'Cambiar foto' : 'Tomar foto'}
             type="outline"
             onPress={handleTakePhoto}
+            disabled={locating}
             containerStyle={styles.peripheralButton}
             buttonStyle={styles.outlineButton}
             titleStyle={styles.outlineTitle}
@@ -446,7 +468,7 @@ export default function TaskFormScreen({ navigation, route }: Props) {
           title={editing ? 'Actualizar tarea' : 'Guardar tarea'}
           onPress={handleSave}
           loading={saving}
-          disabled={saving}
+          disabled={saving || locating}
           containerStyle={styles.button}
         />
       </ScrollView>

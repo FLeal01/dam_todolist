@@ -1,0 +1,9 @@
+appId: host.exp.exponent
+---
+- tapOn:
+    text: "Wait"
+    optional: true
+- tapOn: "Nueva tarea"
+- tapOn: "Guardar tarea"
+- assertVisible: "Escribe un título para la tarea."
+- takeScreenshot: 3-titulo-vacio

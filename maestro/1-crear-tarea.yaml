@@ -1,0 +1,25 @@
+appId: host.exp.exponent
+---
+- openLink: exp://127.0.0.1:8081
+- extendedWaitUntil:
+    visible: "Iniciar sesión|Nueva tarea"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Iniciar sesión"
+    commands:
+      - tapOn: "Ingresa tu correo"
+      - inputText: "faby@gmail.com"
+      - tapOn: "Ingresa tu contraseña"
+      - inputText: "Asd1234."
+      - hideKeyboard
+      - tapOn: "Iniciar sesión"
+- tapOn: "Nueva tarea"
+- tapOn: "Título de la tarea"
+- inputText: "Prueba automatica"
+- hideKeyboard
+- tapOn: "Guardar tarea"
+- extendedWaitUntil:
+    visible: "Prueba automatica"
+    timeout: 30000
+- takeScreenshot: 1-tarea-creada

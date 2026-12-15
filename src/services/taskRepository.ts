@@ -1,50 +1,17 @@
 import type { NewTask, Task, UpdateTask } from '../types/task';
-import { createId } from '../utils/createId';
 
+export const TASK_NOT_FOUND_MESSAGE = 'La tarea ya no existe.';
+
+/**
+ * Contrato de persistencia de tareas.
+ *
+ * Todas las operaciones están acotadas a un usuario: una tarea ajena se trata
+ * igual que una inexistente (mismo error), de modo que un usuario no puede
+ * leer, modificar ni borrar las tareas de otro, ni siquiera saber que existen.
+ */
 export interface TaskRepository {
-  getAll(): Promise<Task[]>;
+  getAll(userId: string): Promise<Task[]>;
   create(data: NewTask): Promise<Task>;
-  update(id: string, data: UpdateTask): Promise<Task>;
-  remove(id: string): Promise<void>;
-}
-
-export class InMemoryTaskRepository implements TaskRepository {
-  private tasks: Task[];
-
-  constructor(initialTasks: Task[] = []) {
-    this.tasks = [...initialTasks];
-  }
-
-  async getAll(): Promise<Task[]> {
-    return [...this.tasks];
-  }
-
-  async create(data: NewTask): Promise<Task> {
-    const created: Task = {
-      ...data,
-      id: createId(),
-      completed: data.completed ?? false,
-      createdAt: data.createdAt ?? new Date().toISOString(),
-    };
-    this.tasks = [created, ...this.tasks];
-    return created;
-  }
-
-  async update(id: string, data: UpdateTask): Promise<Task> {
-    const index = this.tasks.findIndex((t) => t.id === id);
-    if (index === -1) {
-      throw new Error('La tarea ya no existe.');
-    }
-    const updated: Task = { ...this.tasks[index], ...data };
-    this.tasks[index] = updated;
-    return updated;
-  }
-
-  async remove(id: string): Promise<void> {
-    const exists = this.tasks.some((t) => t.id === id);
-    if (!exists) {
-      throw new Error('La tarea ya no existe.');
-    }
-    this.tasks = this.tasks.filter((t) => t.id !== id);
-  }
+  update(userId: string, id: string, data: UpdateTask): Promise<Task>;
+  remove(userId: string, id: string): Promise<void>;
 }

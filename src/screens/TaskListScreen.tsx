@@ -92,7 +92,7 @@ export default function TaskListScreen({ navigation }: Props) {
       ) : null}
 
       {statusMessage ? (
-        <Text style={styles.status} accessibilityRole="status">
+        <Text style={styles.status} accessibilityLiveRegion="polite">
           {statusMessage}
         </Text>
       ) : null}

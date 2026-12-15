@@ -45,7 +45,7 @@ export default function PasswordInput({
         onPress={() => setVisible((prev) => !prev)}
         style={styles.eyeButton}
         accessibilityRole="button"
-        accessibilityLabel={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        accessibilityLabel={visible ? 'Ocultar' : 'Mostrar'}
       >
         <Text style={styles.eyeIcon}>{visible ? '🙈' : '👁️'}</Text>
         <Text style={styles.eyeText}>{visible ? 'Ocultar' : 'Ver'}</Text>

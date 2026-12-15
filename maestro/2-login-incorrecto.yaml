@@ -1,0 +1,21 @@
+appId: host.exp.exponent
+---
+- openLink: exp://127.0.0.1:8081
+- extendedWaitUntil:
+    visible: "Iniciar sesión|Nueva tarea"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Nueva tarea"
+    commands:
+      - tapOn: "Salir"
+      - tapOn:
+          id: "android:id/button1"
+- tapOn: "Ingresa tu correo"
+- inputText: "faby@gmail.com"
+- tapOn: "Ingresa tu contraseña"
+- inputText: "incorrecta999"
+- hideKeyboard
+- tapOn: "Iniciar sesión"
+- assertVisible: "Correo o contraseña incorrectos."
+- takeScreenshot: 2-login-incorrecto

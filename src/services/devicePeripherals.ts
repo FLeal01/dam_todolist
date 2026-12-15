@@ -37,6 +37,20 @@ export async function captureTaskPhoto(): Promise<CameraCaptureResult> {
   }
 }
 
+/**
+ * Decide qué foto queda en el formulario tras usar la cámara.
+ * Solo una captura exitosa con URI reemplaza la foto actual; cancelar la cámara
+ * o un error (permiso denegado, cámara no disponible) conservan la que había.
+ * Quitar la foto es una acción explícita aparte y no pasa por aquí.
+ */
+export function resolvePhotoUri(
+  current: string | undefined,
+  result: CameraCaptureResult,
+): string | undefined {
+  if (result.ok && result.uri) return result.uri;
+  return current;
+}
+
 export async function captureCurrentLocation(): Promise<LocationCaptureResult> {
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
@@ -59,7 +73,8 @@ export async function captureCurrentLocation(): Promise<LocationCaptureResult> {
         longitude: position.coords.longitude,
       },
     };
-  } catch {
+  } catch (error) {
+    console.warn('Error GPS:', String(error));
     return { ok: false, error: 'No se pudo obtener la ubicación GPS actual.' };
   }
 }

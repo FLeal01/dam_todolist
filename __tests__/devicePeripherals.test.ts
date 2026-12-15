@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { captureCurrentLocation, captureTaskPhoto } from '../src/services/devicePeripherals';
+import {
+  captureCurrentLocation,
+  captureTaskPhoto,
+  resolvePhotoUri,
+} from '../src/services/devicePeripherals';
 
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(),
@@ -87,5 +91,58 @@ describe('Periféricos nativos y permisos (I2 Cámara e I3 GPS)', () => {
       ok: true,
       location: { latitude: -39.5631, longitude: -72.0014 },
     });
+  });
+});
+
+
+describe('Cancelar la cámara al editar una tarea no cambia su foto', () => {
+  const ORIGINAL = 'file:///original.jpg';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('captureTaskPhoto: si el usuario cancela la cámara responde ok sin URI', async () => {
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      granted: true,
+    } as never);
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: true,
+      assets: [],
+    } as never);
+
+    const res = await captureTaskPhoto();
+
+    expect(res).toEqual({ ok: true, uri: undefined });
+  });
+
+  test('cancelar la cámara conserva la foto original de la tarea', async () => {
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      granted: true,
+    } as never);
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: true,
+      assets: [],
+    } as never);
+
+    const res = await captureTaskPhoto();
+
+    expect(resolvePhotoUri(ORIGINAL, res)).toBe(ORIGINAL);
+  });
+
+  test('un error de la cámara (permiso denegado) también conserva la foto original', () => {
+    expect(
+      resolvePhotoUri(ORIGINAL, { ok: false, error: 'Sin permiso', canAskAgain: false }),
+    ).toBe(ORIGINAL);
+  });
+
+  test('control: una captura exitosa sí reemplaza la foto', () => {
+    expect(resolvePhotoUri(ORIGINAL, { ok: true, uri: 'file:///nueva.jpg' })).toBe(
+      'file:///nueva.jpg',
+    );
+  });
+
+  test('una tarea sin foto sigue sin foto si se cancela la cámara', () => {
+    expect(resolvePhotoUri(undefined, { ok: true, uri: undefined })).toBeUndefined();
   });
 });
